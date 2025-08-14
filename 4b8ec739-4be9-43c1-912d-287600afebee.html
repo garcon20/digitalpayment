@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Dashboard</title>
+    <base target="_self">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@preline/preline@2.0.0/dist/preline.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        .coin-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .price-up {
+            color: #10b981;
+        }
+        .price-down {
+            color: #ef4444;
+        }
+        .blink {
+            animation: blink-animation 1s steps(2, start) infinite;
+        }
+        @keyframes blink-animation {
+            to { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="h-full">
+    <!-- Main App Container -->
+    <div id="app" class="min-h-full">
+        <!-- Authentication Screens -->
+        <div id="auth-screens" class="hidden">
+            <!-- Login Screen -->
+            <div id="login-screen" class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
+                <div class="sm:mx-auto sm:w-full sm:max-w-md">
+                    <img class="mx-auto h-12 w-auto" src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" alt="Crypto Dashboard">
+                    <h2 class="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900">Sign in to your account</h2>
+                </div>
+
+                <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+                    <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
+                        <form id="login-form" class="space-y-6">
+                            <div>
+                                <label for="email" class="block text-sm font-medium text-gray-700">Email address</label>
+                                <div class="mt-1">
+                                    <input id="email" name="email" type="email" autocomplete="email" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                                <div class="mt-1">
+                                    <input id="password" name="password" type="password" autocomplete="current-password" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center">
+                                    <input id="remember-me" name="remember-me" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                    <label for="remember-me" class="ml-2 block text-sm text-gray-900">Remember me</label>
+                                </div>
+
+                                <div class="text-sm">
+                                    <a href="#" class="font-medium text-indigo-600 hover:text-indigo-500" id="forgot-password-link">Forgot your password?</a>
+                                </div>
+                            </div>
+
+                            <div>
+                                <button type="submit" class="flex w-full justify-center rounded-md border border-transparent bg-indigo-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Sign in</button>
+                            </div>
+                        </form>
+
+                        <div class="mt-6">
+                            <div class="relative">
+                                <div class="absolute inset-0 flex items-center">
+                                    <div class="w-full border-t border-gray-300"></div>
+                                </div>
+                                <div class="relative flex justify-center text-sm">
+                                    <span class="bg-white px-2 text-gray-500">Or</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-6 grid grid-cols-1 gap-3">
+                                <button type="button" class="inline-flex w-full justify-center rounded-md border border-gray-300 bg-white py-2 px-4 text-sm font-medium text-gray-500 shadow-sm hover:bg-gray-50">
+                                    <span class="sr-only">Sign in with Google</span>
+                                    <i class="fab fa-google mr-2"></i> Google
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-6 text-center">
+                            <p class="text-sm text-gray-600">
+                                Don't have an account? 
+                                <a href="#" class="font-medium text-indigo-600 hover:text-indigo-500" id="show-signup-link">Sign up</a>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Signup Screen -->
+            <div id="signup-screen" class="hidden flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
+                <div class="sm:mx-auto sm:w-full sm:max-w-md">
+                    <img class="mx-auto h-12 w-auto" src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" alt="Crypto Dashboard">
+                    <h2 class="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900">Create a new account</h2>
+                </div>
+
+                <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+                    <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
+                        <form id="signup-form" class="space-y-6">
+                            <div>
+                                <label for="signup-email" class="block text-sm font-medium text-gray-700">Email address</label>
+                                <div class="mt-1">
+                                    <input id="signup-email" name="email" type="email" autocomplete="email" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="signup-password" class="block text-sm font-medium text-gray-700">Password</label>
+                                <div class="mt-1">
+                                    <input id="signup-password" name="password" type="password" autocomplete="new-password" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="confirm-password" class="block text-sm font-medium text-gray-700">Confirm Password</label>
+                                <div class="mt-1">
+                                    <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="initial-deposit" class="block text-sm font-medium text-gray-700">Initial Deposit (USD)</label>
+                                <div class="mt-1">
+                                    <input id="initial-deposit" name="initial-deposit" type="number" min="100" value="1000" required class="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm">
+                                    <p class="mt-1 text-xs text-gray-500">Minimum deposit: $100</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center">
+                                <input id="terms" name="terms" type="checkbox" required class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                <label for="terms" class="ml-2 block text-sm text-gray-900">I agree to the <a href="#" class="text-indigo-600 hover:text-indigo-500">Terms and Conditions</a></label>
+                            </div>
+
+                            <div>
+                                <button type="submit" class="flex w-full justify-center rounded-md border border-transparent bg-indigo-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Create Account</button>
+                            </div>
+                        </form>
+
+                        <div class="mt-6 text-center">
+                            <p class="text-sm text-gray-600">
+                                Already have an account? 
+                                <a href="#" class="font-medium text-indigo-600 hover:text-indigo-500" id="show-login-link">Sign in</a>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div id="main-dashboard" class="hidden">
+            <!-- Sidebar -->
+            <div class="hidden md:fixed md:inset-y-0 md:flex md:w-64 md:flex-col">
+                <div class="flex min-h-0 flex-1 flex-col bg-gray-900">
+                    <div class="flex h-16 flex-shrink-0 items-center bg-gray-900 px-4">
+                        <img class="h-8 w-auto" src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" alt="Crypto Dashboard">
+                        <span class="ml-2 text-xl font-bold text-white">CryptoDash</span>
+                    </div>
+                    <div class="flex flex-1 flex-col overflow-y-auto">
+                        <nav class="flex-1 space-y-1 px-2 py-4">
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-white bg-gray-800">
+                                <i class="fas fa-chart-line mr-3 h-5 w-5 text-gray-300"></i>
+                                Dashboard
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-wallet mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Wallet
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-exchange-alt mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Transactions
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-coins mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Assets
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-user mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Profile
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white" id="admin-link">
+                                <i class="fas fa-cog mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Admin
+                            </a>
+                        </nav>
+                    </div>
+                    <div class="flex flex-shrink-0 bg-gray-700 p-4">
+                        <div class="group block w-full flex-shrink-0">
+                            <div class="flex items-center">
+                                <div>
+                                    <img class="inline-block h-9 w-9 rounded-full" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="">
+                                </div>
+                                <div class="ml-3">
+                                    <p class="text-sm font-medium text-white" id="user-email">user@example.com</p>
+                                    <button class="text-xs font-medium text-gray-300 group-hover:text-gray-200" id="logout-btn">Sign out</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile sidebar -->
+            <div class="md:hidden">
+                <div class="fixed inset-0 z-40 flex">
+                    <div class="fixed inset-0 bg-gray-600 bg-opacity-75" id="mobile-sidebar-backdrop"></div>
+                    <div class="relative flex w-full max-w-xs flex-1 flex-col bg-gray-900" id="mobile-sidebar">
+                        <div class="absolute top-0 right-0 -mr-12 pt-2">
+                            <button type="button" class="ml-1 flex h-10 w-10 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white" id="mobile-sidebar-close">
+                                <span class="sr-only">Close sidebar</span>
+                                <i class="fas fa-times h-6 w-6 text-white"></i>
+                            </button>
+                        </div>
+                        <div class="h-0 flex-1 overflow-y-auto pt-5 pb-4">
+                            <div class="flex flex-shrink-0 items-center px-4">
+                                <img class="h-8 w-auto" src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" alt="Crypto Dashboard">
+                                <span class="ml-2 text-xl font-bold text-white">CryptoDash</span>
+                            </div>
+                            <nav class="mt-5 space-y-1 px-2">
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-white bg-gray-800">
+                                    <i class="fas fa-chart-line mr-4 h-6 w-6 text-gray-300"></i>
+                                    Dashboard
+                                </a>
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <i class="fas fa-wallet mr-4 h-6 w-6 text-gray-400 group-hover:text-gray-300"></i>
+                                    Wallet
+                                </a>
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <i class="fas fa-exchange-alt mr-4 h-6 w-6 text-gray-400 group-hover:text-gray-300"></i>
+                                    Transactions
+                                </a>
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <i class="fas fa-coins mr-4 h-6 w-6 text-gray-400 group-hover:text-gray-300"></i>
+                                    Assets
+                                </a>
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                    <i class="fas fa-user mr-4 h-6 w-6 text-gray-400 group-hover:text-gray-300"></i>
+                                    Profile
+                                </a>
+                                <a href="#" class="group flex items-center rounded-md px-2 py-2 text-base font-medium text-gray-300 hover:bg-gray-800 hover:text-white" id="mobile-admin-link">
+                                    <i class="fas fa-cog mr-4 h-6 w-6 text-gray-400 group-hover:text-gray-300"></i>
+                                    Admin
+                                </a>
+                            </nav>
+                        </div>
+                        <div class="flex flex-shrink-0 bg-gray-700 p-4">
+                            <div class="group block w-full flex-shrink-0">
+                                <div class="flex items-center">
+                                    <div>
+                                        <img class="inline-block h-9 w-9 rounded-full" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="">
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-medium text-white" id="mobile-user-email">user@example.com</p>
+                                        <button class="text-xs font-medium text-gray-300 group-hover:text-gray-200" id="mobile-logout-btn">Sign out</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-14 flex-shrink-0"></div>
+                </div>
+            </div>
+
+            <!-- Main content -->
+            <div class="flex flex-1 flex-col md:pl-64">
+                <div class="sticky top-0 z-10 bg-white pl-1 pt-1 sm:pl-3 sm:pt-3 md:hidden">
+                    <button type="button" class="-ml-0.5 -mt-0.5 inline-flex h-12 w-12 items-center justify-center rounded-md text-gray-500 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500" id="mobile-sidebar-open">
+                        <span class="sr-only">Open sidebar</span>
+                        <i class="fas fa-bars h-6 w-6"></i>
+                    </button>
+                </div>
+                <main class="flex-1">
+                    <div class="py-6">
+                        <div class="mx-auto max-w-7xl px-4 sm:px-6 md:px-8">
+                            <h1 class="text-2xl font-semibold text-gray-900">Dashboard</h1>
+                        </div>
+                        <div class="mx-auto max-w-7xl px-4 sm:px-6 md:px-8">
+                            <!-- Portfolio Summary -->
+                            <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                                <!-- Total Balance -->
+                                <div class="overflow-hidden rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <div class="flex items-center">
+                                            <div class="flex-shrink-0">
+                                                <i class="fas fa-wallet h-6 w-6 text-gray-400"></i>
+                                            </div>
+                                            <div class="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt class="truncate text-sm font-medium text-gray-500">Total Balance</dt>
+                                                    <dd>
+                                                        <div class="text-lg font-medium text-gray-900" id="total-balance">$0.00</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 24h Change -->
+                                <div class="overflow-hidden rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <div class="flex items-center">
+                                            <div class="flex-shrink-0">
+                                                <i class="fas fa-chart-line h-6 w-6 text-gray-400"></i>
+                                            </div>
+                                            <div class="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt class="truncate text-sm font-medium text-gray-500">24h Change</dt>
+                                                    <dd>
+                                                        <div class="text-lg font-medium" id="daily-change">0.00%</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Profit/Loss -->
+                                <div class="overflow-hidden rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <div class="flex items-center">
+                                            <div class="flex-shrink-0">
+                                                <i class="fas fa-money-bill-wave h-6 w-6 text-gray-400"></i>
+                                            </div>
+                                            <div class="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt class="truncate text-sm font-medium text-gray-500">Profit/Loss</dt>
+                                                    <dd>
+                                                        <div class="text-lg font-medium" id="profit-loss">$0.00 (0.00%)</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Available to Withdraw -->
+                                <div class="overflow-hidden rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <div class="flex items-center">
+                                            <div class="flex-shrink-0">
+                                                <i class="fas fa-hand-holding-usd h-6 w-6 text-gray-400"></i>
+                                            </div>
+                                            <div class="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt class="truncate text-sm font-medium text-gray-500">Available to Withdraw</dt>
+                                                    <dd>
+                                                        <div class="text-lg font-medium text-gray-900" id="available-withdraw">$0.00</div>
+                                                    </dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Portfolio Chart -->
+                            <div class="mt-8">
+                                <div class="rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <h2 class="text-lg font-medium text-gray-900">Portfolio Value</h2>
+                                        <div class="mt-4">
+                                            <canvas id="portfolio-chart" height="300"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Market Overview -->
+                            <div class="mt-8">
+                                <div class="rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <div class="flex items-center justify-between">
+                                            <h2 class="text-lg font-medium text-gray-900">Market Overview</h2>
+                                            <div class="flex space-x-2">
+                                                <button class="rounded-md bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700 hover:bg-gray-200">All</button>
+                                                <button class="rounded-md px-3 py-1 text-sm font-medium text-gray-500 hover:bg-gray-100">Gainers</button>
+                                                <button class="rounded-md px-3 py-1 text-sm font-medium text-gray-500 hover:bg-gray-100">Losers</button>
+                                            </div>
+                                        </div>
+                                        <div class="mt-4">
+                                            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" id="market-coins">
+                                                <!-- Coin cards will be inserted here by JavaScript -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Recent Transactions -->
+                            <div class="mt-8">
+                                <div class="rounded-lg bg-white shadow">
+                                    <div class="p-5">
+                                        <h2 class="text-lg font-medium text-gray-900">Recent Transactions</h2>
+                                        <div class="mt-4">
+                                            <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+                                                <table class="min-w-full divide-y divide-gray-300">
+                                                    <thead class="bg-gray-50">
+                                                        <tr>
+                                                            <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Date</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Type</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Asset</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Amount</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Status</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-gray-200 bg-white" id="transactions-table">
+                                                        <!-- Transactions will be inserted here by JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- Admin Dashboard -->
+        <div id="admin-dashboard" class="hidden">
+            <!-- Admin Sidebar -->
+            <div class="hidden md:fixed md:inset-y-0 md:flex md:w-64 md:flex-col">
+                <div class="flex min-h-0 flex-1 flex-col bg-gray-900">
+                    <div class="flex h-16 flex-shrink-0 items-center bg-gray-900 px-4">
+                        <img class="h-8 w-auto" src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" alt="Crypto Dashboard">
+                        <span class="ml-2 text-xl font-bold text-white">Admin Panel</span>
+                    </div>
+                    <div class="flex flex-1 flex-col overflow-y-auto">
+                        <nav class="flex-1 space-y-1 px-2 py-4">
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white" id="admin-back-link">
+                                <i class="fas fa-arrow-left mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Back to Dashboard
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-white bg-gray-800">
+                                <i class="fas fa-users mr-3 h-5 w-5 text-gray-300"></i>
+                                User Management
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-exchange-alt mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Transactions
+                            </a>
+                            <a href="#" class="group flex items-center rounded-md px-2 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white">
+                                <i class="fas fa-cog mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-300"></i>
+                                Settings
+                            </a>
+                        </nav>
+                    </div>
+                    <div class="flex flex-shrink-0 bg-gray-700 p-4">
+                        <div class="group block w-full flex-shrink-0">
+                            <div class="flex items-center">
+                                <div>
+                                    <img class="inline-block h-9 w-9 rounded-full" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="">
+                                </div>
+                                <div class="ml-3">
+                                    <p class="text-sm font-medium text-white" id="admin-user-email">admin@example.com</p>
+                                    <button class="text-xs font-medium text-gray-300 group-hover:text-gray-200" id="admin-logout-btn">Sign out</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Main Content -->
+            <div class="flex flex-1 flex-col md:pl-64">
+                <div class="sticky top-0 z-10 bg-white pl-1 pt-1 sm:pl-3 sm:pt-3 md:hidden">
+                    <button type="button" class="-ml-0.5 -mt-0.5 inline-flex h-12 w-12 items-center justify-center rounded-md text-gray-500 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500" id="admin-mobile-sidebar-open">
+                        <span class="sr-only">Open sidebar</span>
+                        <i class="fas fa-bars h-6 w-6"></i>
+                    </button>
+                </div>
+                <main class="flex-1">
+                    <div class="py-6">
+                        <div class="mx-auto max-w-7xl px-4 sm:px-6 md:px-8">
+                            <h1 class="text-2xl font-semibold text-gray-900">User Management</h1>
+                        </div>
+                        <div class="mx-auto max-w-7xl px-4 sm:px-6 md:px-8">
+                            <!-- User Management -->
+                            <div class="mt-8">
+                                <div class="sm:flex sm:items-center">
+                                    <div class="sm:flex-auto">
+                                        <p class="mt-2 text-sm text-gray-700">A list of all registered users including their details and account status.</p>
+                                    </div>
+                                    <div class="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
+                                        <button type="button" class="block rounded-md bg-indigo-600 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" id="add-user-btn">
+                                            Add user
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mt-8 flow-root">
+                                    <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
+                                        <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
+                                            <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg">
+                                                <table class="min-w-full divide-y divide-gray-300">
+                                                    <thead class="bg-gray-50">
+                                                        <tr>
+                                                            <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Name</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Email</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Status</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Balance</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Initial Deposit</th>
+                                                            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Actions</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-gray-200 bg-white" id="users-table">
+                                                        <!-- Users will be inserted here by JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- Withdrawal Modal -->
+    <div id="withdrawal-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+                <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+            </div>
+            <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+            <div class="inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle">
+                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-indigo-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class="fas fa-hand-holding-usd h-6 w-6 text-indigo-600"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-lg font-medium leading-6 text-gray-900" id="modal-title">Withdraw Funds</h3>
+                            <div class="mt-2">
+                                <p class="text-sm text-gray-500">Enter the amount you want to withdraw from your account.</p>
+                                <div class="mt-4">
+                                    <label for="withdrawal-amount" class="block text-sm font-medium text-gray-700">Amount (USD)</label>
+                                    <input type="number" id="withdrawal-amount" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="0.00">
+                                    <p class="mt-1 text-xs text-gray-500">Available to withdraw: <span id="modal-available-withdraw">$0.00</span></p>
+                                </div>
+                                <div class="mt-4">
+                                    <label for="withdrawal-method" class="block text-sm font-medium text-gray-700">Withdrawal Method</label>
+                                    <select id="withdrawal-method" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                                        <option value="bank">Bank Transfer</option>
+                                        <option value="paypal">PayPal</option>
+                                        <option value="crypto">Crypto Wallet</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <button type="button" class="inline-flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm" id="confirm-withdrawal">Withdraw</button>
+                    <button type="button" class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="cancel-withdrawal">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add User Modal -->
+    <div id="add-user-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+                <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+            </div>
+            <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+            <div class="inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle">
+                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-indigo-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class="fas fa-user-plus h-6 w-6 text-indigo-600"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-lg font-medium leading-6 text-gray-900">Add New User</h3>
+                            <div class="mt-2">
+                                <div class="mt-4">
+                                    <label for="new-user-name" class="block text-sm font-medium text-gray-700">Full Name</label>
+                                    <input type="text" id="new-user-name" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="John Doe">
+                                </div>
+                                <div class="mt-4">
+                                    <label for="new-user-email" class="block text-sm font-medium text-gray-700">Email</label>
+                                    <input type="email" id="new-user-email" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="user@example.com">
+                                </div>
+                                <div class="mt-4">
+                                    <label for="new-user-password" class="block text-sm font-medium text-gray-700">Password</label>
+                                    <input type="password" id="new-user-password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="••••••••">
+                                </div>
+                                <div class="mt-4">
+                                    <label for="new-user-deposit" class="block text-sm font-medium text-gray-700">Initial Deposit (USD)</label>
+                                    <input type="number" id="new-user-deposit" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="1000" value="1000">
+                                </div>
+                                <div class="mt-4">
+                                    <label for="new-user-role" class="block text-sm font-medium text-gray-700">Role</label>
+                                    <select id="new-user-role" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                                        <option value="user">User</option>
+                                        <option value="admin">Admin</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <button type="button" class="inline-flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm" id="confirm-add-user">Add User</button>
+                    <button type="button" class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" id="cancel-add-user">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDEXAMPLEEXAMPLEEXAMPLEEXAMPLE",
+            authDomain: "crypto-dashboard-example.firebaseapp.com",
+            projectId: "crypto-dashboard-example",
+            storageBucket: "crypto-dashboard-example.appspot.com",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef1234567890abcdef"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const realtimeDb = firebase.database();
+
+        // App State
+        const state = {
+            currentUser: null,
+            userData: null,
+            cryptoData: {},
+            portfolioChart: null,
+            initialDeposit: 0,
+            availableWithdraw: 0
+        };
+
+        // DOM Elements
+        const elements = {
+            app: document.getElementById('app'),
+            authScreens: document.getElementById('auth-screens'),
+            loginScreen: document.getElementById('login-screen'),
+            signupScreen: document.getElementById('signup-screen'),
+            mainDashboard: document.getElementById('main-dashboard'),
+            adminDashboard: document.getElementById('admin-dashboard'),
+            loginForm: document.getElementById('login-form'),
+            signupForm: document.getElementById('signup-form'),
+            showSignupLink: document.getElementById('show-signup-link'),
+            showLoginLink: document.getElementById('show-login-link'),
+            logoutBtn: document.getElementById('logout-btn'),
+            mobileLogoutBtn: document.getElementById('mobile-logout-btn'),
+            adminLogoutBtn: document.getElementById('admin-logout-btn'),
+            userEmail: document.getElementById('user-email'),
+            mobileUserEmail: document.getElementById('mobile-user-email'),
+            adminUserEmail: document.getElementById('admin-user-email'),
+            adminLink: document.getElementById('admin-link'),
+            mobileAdminLink: document.getElementById('mobile-admin-link'),
+            adminBackLink: document.getElementById('admin-back-link'),
+            mobileSidebarOpen: document.getElementById('mobile-sidebar-open'),
+            mobileSidebarClose: document.getElementById('mobile-sidebar-close'),
+            mobileSidebar: document.getElementById('mobile-sidebar'),
+            mobileSidebarBackdrop: document.getElementById('mobile-sidebar-backdrop'),
+            adminMobileSidebarOpen: document.getElementById('admin-mobile-sidebar-open'),
+            totalBalance: document.getElementById('total-balance'),
+            dailyChange: document.getElementById('daily-change'),
+            profitLoss: document.getElementById('profit-loss'),
+            availableWithdraw: document.getElementById('available-withdraw'),
+            marketCoins: document.getElementById('market-coins'),
+            transactionsTable: document.getElementById('transactions-table'),
+            usersTable: document.getElementById('users-table'),
+            withdrawalModal: document.getElementById('withdrawal-modal'),
+            withdrawalAmount: document.getElementById('withdrawal-amount'),
+            withdrawalMethod: document.getElementById('withdrawal-method'),
+            modalAvailableWithdraw: document.getElementById('modal-available-withdraw'),
+            confirmWithdrawal: document.getElementById('confirm-withdrawal'),
+            cancelWithdrawal: document.getElementById('cancel-withdrawal'),
+            addUserModal: document.getElementById('add-user-modal'),
+            addUserBtn: document.getElementById('add-user-btn'),
+            confirmAddUser: document.getElementById('confirm-add-user'),
+            cancelAddUser: document.getElementById('cancel-add-user'),
+            newUserName: document.getElementById('new-user-name'),
+            newUserEmail: document.getElementById('new-user-email'),
+            newUserPassword: document.getElementById('new-user-password'),
+            newUserDeposit: document.getElementById('new-user-deposit'),
+            newUserRole: document.getElementById('new-user-role')
+        };
+
+        // Sample Crypto Data (in a real app, this would come from an API)
+        const sampleCryptoData = [
+            { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', image: 'https://cryptologos.cc/logos/bitcoin-btc-logo.png', current_price: 50000, price_change_percentage_24h: 2.5, market_cap: 950000000000 },
+            { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', image: 'https://cryptologos.cc/logos/ethereum-eth-logo.png', current_price: 3000, price_change_percentage_24h: -1.2, market_cap: 360000000000 },
+            { id: 'cardano', symbol: 'ADA', name: 'Cardano', image: 'https://cryptologos.cc/logos/cardano-ada-logo.png', current_price: 1.5, price_change_percentage_24h: 5.7, market_cap: 50000000000 },
+            { id: 'solana', symbol: 'SOL', name: 'Solana', image: 'https://cryptologos.cc/logos/solana-sol-logo.png', current_price: 150, price_change_percentage_24h: 8.3, market_cap: 45000000000 },
+            { id: 'ripple', symbol: 'XRP', name: 'XRP', image: 'https://cryptologos.cc/logos/xrp-xrp-logo.png', current_price: 0.8, price_change_percentage_24h: -0.5, market_cap: 38000000000 },
+            { id: 'polkadot', symbol: 'DOT', name: 'Polkadot', image: 'https://cryptologos.cc/logos/polkadot-new-dot-logo.png', current_price: 25, price_change_percentage_24h: 3.2, market_cap: 25000000000 },
+            { id: 'dogecoin', symbol: 'DOGE', name: 'Dogecoin', image: 'https://cryptologos.cc/logos/dogecoin-doge-logo.png', current_price: 0.15, price_change_percentage_24h: 10.5, market_cap: 20000000000 },
+            { id: 'avalanche', symbol: 'AVAX', name: 'Avalanche', image: 'https://cryptologos.cc/logos/avalanche-avax-logo.png', current_price: 80, price_change_percentage_24h: -2.1, market_cap: 18000000000 }
+        ];
+
+        // Sample Transactions (in a real app, this would come from a database)
+        const sampleTransactions = [
+            { id: '1', date: '2023-05-15 14:30', type: 'Deposit', asset: 'USD', amount: 1000, status: 'Completed' },
+            { id: '2', date: '2023-05-16 09:15', type: 'Buy', asset: 'BTC', amount: 0.02, status: 'Completed' },
+            { id: '3', date: '2023-05-17 11:45', type: 'Buy', asset: 'ETH', amount: 0.5, status: 'Completed' },
+            { id: '4', date: '2023-05-18 16:20', type: 'Sell', asset: 'BTC', amount: 0.01, status: 'Pending' }
+        ];
+
+        // Sample Users (in a real app, this would come from a database)
+        const sampleUsers = [
+            { id: '1', name: 'John Doe', email: 'john@example.com', status: 'Active', balance: 1250, initialDeposit: 1000, role: 'user' },
+            { id: '2', name: 'Jane Smith', email: 'jane@example.com', status: 'Active', balance: 3200, initialDeposit: 3000, role: 'user' },
+            { id: '3', name: 'Admin User', email: 'admin@example.com', status: 'Active', balance: 5000, initialDeposit: 5000, role: 'admin' }
+        ];
+
+        // Initialize the app
+        function initApp() {
+            // Check authentication state
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    // User is signed in
+                    state.currentUser = user;
+                    loadUserData(user.uid);
+                    
+                    // Check if user is admin
+                    db.collection('users').doc(user.uid).get().then(doc => {
+                        if (doc.exists && doc.data().role === 'admin') {
+                            showAdminDashboard();
+                        } else {
+                            showMainDashboard();
+                        }
+                    }).catch(() => {
+                        showMainDashboard();
+                    });
+                } else {
+                    // No user is signed in
+                    showAuthScreens();
+                }
+            });
+
+            // Initialize event listeners
+            setupEventListeners();
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Auth screen navigation
+            elements.showSignupLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                elements.loginScreen.classList.add('hidden');
+                elements.signupScreen.classList.remove('hidden');
+            });
+
+            elements.showLoginLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                elements.signupScreen.classList.add('hidden');
+                elements.loginScreen.classList.remove('hidden');
+            });
+
+            // Login form
+            elements.loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const email = elements.loginForm.email.value;
+                const password = elements.loginForm.password.value;
+                
+                auth.signInWithEmailAndPassword(email, password)
+                    .then(() => {
+                        // Success handled by auth state listener
+                    })
+                    .catch(error => {
+                        alert('Login failed: ' + error.message);
+                    });
+            });
+
+            // Signup form
+            elements.signupForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const email = elements.signupForm.email.value;
+                const password = elements.signupForm.password.value;
+                const confirmPassword = elements.signupForm['confirm-password'].value;
+                const initialDeposit = parseFloat(elements.signupForm['initial-deposit'].value);
+                
+                if (password !== confirmPassword) {
+                    alert('Passwords do not match');
+                    return;
+                }
+                
+                if (initialDeposit < 100) {
+                    alert('Minimum initial deposit is $100');
+                    return;
+                }
+                
+                auth.createUserWithEmailAndPassword(email, password)
+                    .then((userCredential) => {
+                        // Save additional user data
+                        return db.collection('users').doc(userCredential.user.uid).set({
+                            email: email,
+                            initialDeposit: initialDeposit,
+                            balance: initialDeposit,
+                            role: 'user',
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    })
+                    .then(() => {
+                        // Success handled by auth state listener
+                    })
+                    .catch(error => {
+                        alert('Signup failed: ' + error.message);
+                    });
+            });
+
+            // Logout buttons
+            elements.logoutBtn.addEventListener('click', () => auth.signOut());
+            elements.mobileLogoutBtn.addEventListener('click', () => auth.signOut());
+            elements.adminLogoutBtn.addEventListener('click', () => auth.signOut());
+
+            // Admin navigation
+            elements.adminLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                showAdminDashboard();
+            });
+
+            elements.mobileAdminLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                showAdminDashboard();
+            });
+
+            elements.adminBackLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                showMainDashboard();
+            });
+
+            // Mobile sidebar
+            elements.mobileSidebarOpen.addEventListener('click', () => {
+                elements.mobileSidebar.classList.remove('hidden');
+                elements.mobileSidebarBackdrop.classList.remove('hidden');
+            });
+
+            elements.mobileSidebarClose.addEventListener('click', () => {
+                elements.mobileSidebar.classList.add('hidden');
+                elements.mobileSidebarBackdrop.classList.add('hidden');
+            });
+
+            elements.mobileSidebarBackdrop.addEventListener('click', () => {
+                elements.mobileSidebar.classList.add('hidden');
+                elements.mobileSidebarBackdrop.classList.add('hidden');
+            });
+
+            // Withdrawal modal
+            elements.confirmWithdrawal.addEventListener('click', () => {
+                const amount = parseFloat(elements.withdrawalAmount.value);
+                const method = elements.withdrawalMethod.value;
+                
+                if (isNaN(amount) || amount <= 0) {
+                    alert('Please enter a valid amount');
+                    return;
+                }
+                
+                if (amount > state.availableWithdraw) {
+                    alert('Amount exceeds available withdrawal limit');
+                    return;
+                }
+                
+                // In a real app, this would process the withdrawal
+                alert(`Withdrawal request for $${amount.toFixed(2)} via ${method} has been submitted`);
+                hideWithdrawalModal();
+            });
+
+            elements.cancelWithdrawal.addEventListener('click', hideWithdrawalModal);
+
+            // Add user modal
+            elements.addUserBtn.addEventListener('click', showAddUserModal);
+            elements.confirmAddUser.addEventListener('click', () => {
+                const name = elements.newUserName.value;
+                const email = elements.newUserEmail.value;
+                const password = elements.newUserPassword.value;
+                const deposit = parseFloat(elements.newUserDeposit.value);
+                const role = elements.newUserRole.value;
+                
+                if (!name || !email || !password || isNaN(deposit) || deposit < 100) {
+                    alert('Please fill all fields correctly (minimum deposit $100)');
+                    return;
+                }
+                
+                // In a real app, this would create a new user
+                const newUser = {
+                    id: 'new-' + Math.random().toString(36).substr(2, 9),
+                    name: name,
+                    email: email,
+                    status: 'Active',
+                    balance: deposit,
+                    initialDeposit: deposit,
+                    role: role
+                };
+                
+                sampleUsers.push(newUser);
+                renderUsersTable();
+                hideAddUserModal();
+                alert('New user added successfully');
+            });
+
+            elements.cancelAddUser.addEventListener('click', hideAddUserModal);
+        }
+
+        // Show authentication screens
+        function showAuthScreens() {
+            elements.authScreens.classList.remove('hidden');
+            elements.mainDashboard.classList.add('hidden');
+            elements.adminDashboard.classList.add('hidden');
+            elements.loginScreen.classList.remove('hidden');
+            elements.signupScreen.classList.add('hidden');
+        }
+
+        // Show main dashboard
+        function showMainDashboard() {
+            elements.authScreens.classList.add('hidden');
+            elements.mainDashboard.classList.remove('hidden');
+            elements.adminDashboard.classList.add('hidden');
+            
+            // Update user email display
+            if (state.currentUser) {
+                elements.userEmail.textContent = state.currentUser.email;
+                elements.mobileUserEmail.textContent = state.currentUser.email;
+            }
+            
+            // Load dashboard data
+            loadDashboardData();
+        }
+
+        // Show admin dashboard
+        function showAdminDashboard() {
+            elements.authScreens.classList.add('hidden');
+            elements.mainDashboard.classList.add('hidden');
+            elements.adminDashboard.classList.remove('hidden');
+            
+            // Update user email display
+            if (state.currentUser) {
+                elements.adminUserEmail.textContent = state.currentUser.email;
+            }
+            
+            // Load admin data
+            renderUsersTable();
+        }
+
+        // Load user data from Firestore
+        function loadUserData(userId) {
+            db.collection('users').doc(userId).get()
+                .then(doc => {
+                    if (doc.exists) {
+                        state.userData = doc.data();
+                        state.initialDeposit = state.userData.initialDeposit || 0;
+                        state.availableWithdraw = calculateAvailableWithdraw();
+                        
+                        // Update UI
+                        if (elements.mainDashboard.classList.contains('hidden') === false) {
+                            updateDashboardUI();
+                        }
+                    }
+                })
+                .catch(error => {
+                    console
